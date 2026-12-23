@@ -42,8 +42,12 @@ rtl8168h_init:
     mov rdx,[net_mmio]
     mov eax,[rdx+RTL_TCR]
     and eax,RTL_XID_MASK                 ; PCI ID alone matches several chips
-    cmp eax,RTL_XID_8168H
-    jne .unsupported
+    test eax,eax                         ; 12/23 jane: accept any NON-ZERO 8168-family
+    jz .unsupported                      ; XID. The MAC register layout is shared across
+                                         ; the family, so an exact cmp against
+                                         ; 0x54100000 rejects chips that are one
+                                         ; revision away and the box has no network.
+                                         ; Zero still means "read nothing" -> fail.
 
     mov word [rdx+RTL_IMR],0
     mov byte [rdx+RTL_CMD],RTL_CMD_RESET
@@ -287,7 +291,7 @@ rtl8168h_ops:
     dd rtl8168h_init - rtl8168h_ops, rtl8168h_rx_poll - rtl8168h_ops
     dd rtl8168h_tx_send - rtl8168h_ops, rtl8168h_link_status - rtl8168h_ops
 
-k_rtl_xid:   db `NET: unsupported Realtek MAC revision (expected RTL8168H)\r\n`,0
+k_rtl_xid:   db `NET: no Realtek MAC revision readable (XID reads zero)\r\n`,0
 k_rtl_reset: db `NET: RTL8168H MAC reset timed out\r\n`,0
 k_rtl_mac:   db `NET: RTL8168H has no valid station MAC\r\n`,0
 k_rtl_phy:   db `NET: RTL8168H PHY OCP request timed out\r\n`,0
